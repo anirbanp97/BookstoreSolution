@@ -1,0 +1,80 @@
+﻿@model Bookstore.Models.DTOs.BookDto?
+@using Microsoft.Extensions.Configuration
+@inject IConfiguration Config
+
+@{
+    ViewData["Title"] = Model?.Title ?? "Book details";
+    var apiBase = Config["ApiBaseUrl"] ?? "";
+}
+
+<div class="row">
+    <div class="col-md-8">
+        <div id="detailArea">
+            @if (Model != null)
+            {
+                <h2>@Model.Title</h2>
+                <h6 class="text-muted">by @Model.Author</h6>
+                <p><strong>ISBN:</strong> @Model.ISBN</p>
+                <p><strong>Price:</strong> ₹ @Model.Price.ToString("F2")</p>
+                <p><strong>Stock:</strong> @Model.StockQty</p>
+                <hr />
+                <p>@Html.Raw(Model.Description ?? "<em>No description.</em>")</p>
+            }
+            else
+            {
+                <div id="jsLoading" class="text-center py-4"><div class="spinner-border"></div></div>
+                <div id="jsError" class="alert alert-danger" style="display:none;"></div>
+                <div id="jsBookHtml" style="display:none;"></div>
+            }
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card sticky-top" style="top:20px;">
+            <div class="card-body">
+                <h5 class="card-title">Buy</h5>
+                <p class="card-text">Add this book to your cart or proceed to checkout.</p>
+                <a id="addCartBtn" href="javascript:void(0)" class="btn btn-primary">Add to cart</a>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        (function(){
+            var modelExists = @((Model != null) ? "true" : "false");
+            if (modelExists === "false") {
+                var parts = location.pathname.split('/');
+                var id = parseInt(parts[parts.length - 1]);
+                if (!id) {
+                    $('#jsLoading').hide();
+                    $('#jsError').show().text('Invalid book id in URL');
+                    return;
+                }
+
+                var apiBase = '@apiBase'.replace(/\/$/, '');
+                $.ajax({
+                    url: apiBase + '/api/books/' + id,
+                    method: 'GET',
+                    success: function(data){
+                        $('#jsLoading').hide();
+                        if (!data) { $('#jsError').show().text('Book not found'); return; }
+                        var html = '<h2>'+escapeHtml(data.title)+'</h2>';
+                        html += '<h6 class="text-muted">by '+escapeHtml(data.author)+'</h6>';
+                        html += '<p><strong>ISBN:</strong> '+escapeHtml(data.isbn)+'</p>';
+                        html += '<p><strong>Price:</strong> ₹ '+Number(data.price).toFixed(2)+'</p>';
+                        html += '<p><strong>Stock:</strong> '+(data.stockQty || 0)+'</p>';
+                        html += '<hr /><p>'+escapeHtml(data.description || '')+'</p>';
+                        $('#jsBookHtml').html(html).show();
+                    },
+                    error: function(xhr){
+                        $('#jsLoading').hide();
+                        $('#jsError').show().text('Error loading book: ' + (xhr.responseText || xhr.statusText));
+                    }
+                });
+            }
+
+            function escapeHtml(s){ return $('<div/>').text(s||'').html(); }
+        })();
+    </script>
+}

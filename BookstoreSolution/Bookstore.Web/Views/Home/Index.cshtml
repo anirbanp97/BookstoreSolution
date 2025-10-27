@@ -1,0 +1,163 @@
+﻿@{
+    ViewData["Title"] = "Home";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h1 class="h3 mb-0">Explore Books</h1>
+        <small class="text-muted">Browse, search and preview titles from the API</small>
+    </div>
+    <div style="min-width:360px;">
+        <div class="input-group">
+            <input id="searchInput" type="search" class="form-control" placeholder="Search by title, author, ISBN..." />
+            <button id="searchBtn" class="btn btn-primary"><i class="fa fa-search"></i></button>
+        </div>
+    </div>
+</div>
+
+<div id="booksContainer" class="row g-3"></div>
+
+<nav aria-label="Page navigation" class="mt-4">
+    <ul id="pagination" class="pagination justify-content-center"></ul>
+</nav>
+
+<div id="loadingOverlay" class="d-none position-fixed top-0 start-0 w-100 h-100" style="background: rgba(255,255,255,0.6); z-index:1050;">
+    <div class="d-flex h-100 align-items-center justify-content-center">
+        <div class="spinner-border text-primary" role="status"></div>
+    </div>
+</div>
+
+<!-- Book quick view modal -->
+<div class="modal fade" id="bookQuickModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 id="modalTitle" class="modal-title">Book details</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div id="modalBody" class="modal-body">
+                <div class="text-center py-4"><div class="spinner-border"></div></div>
+            </div>
+            <div class="modal-footer">
+                <a id="modalDetailsLink" href="#" class="btn btn-outline-primary">Open full page</a>
+                <button type="button" class="btn btn-primary">Add to cart</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        (function () {
+            const $container = $('#booksContainer');
+            const $loading = $('#loadingOverlay');
+            const $search = $('#searchInput');
+            const $pagination = $('#pagination');
+
+            let page = 1, pageSize = 12;
+
+            const apiBase = $('meta[name="api-base-url"]').attr('content') || window.location.origin;
+
+            function showLoading(show) { $loading.toggleClass('d-none', !show); }
+
+            function renderCard(b) {
+                // graceful fallback for missing fields
+                const title = escapeHtml(b.title || 'Untitled');
+                const author = escapeHtml(b.author || 'Unknown');
+                const price = (b.price != null) ? Number(b.price).toFixed(2) : '0.00';
+                const desc = b.description ? escapeHtml(b.description).slice(0, 140) + (b.description.length>140? '...' : '') : '';
+                const stockBadge = (b.stockQty > 0) ? `<span class="badge bg-success">In stock</span>` : `<span class="badge bg-secondary">Out</span>`;
+
+                return `
+                <div class="col-sm-6 col-md-4 col-lg-3">
+                    <div class="card h-100 shadow-sm">
+                        <div class="card-body d-flex flex-column">
+                            <h6 class="card-title mb-1">${title}</h6>
+                            <p class="text-muted mb-2 small">${author} · ${stockBadge}</p>
+                            <p class="card-text small flex-grow-1">${desc}</p>
+                            <div class="d-flex align-items-center justify-content-between mt-3">
+                                <div class="fw-bold">₹ ${price}</div>
+                                <div>
+                                    <button class="btn btn-sm btn-outline-primary btn-quick" data-id="${b.bookId}"><i class="fa fa-eye"></i></button>
+                                    <a class="btn btn-sm btn-primary ms-1" href="/Book/Details/${b.bookId}">Details</a>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>`;
+            }
+
+            async function loadBooks(q = '') {
+                showLoading(true);
+                try {
+                    const resp = await fetch(`${apiBase}/api/books?page=${page}&pageSize=${pageSize}` + (q ? `&q=${encodeURIComponent(q)}` : ''));
+                    if (!resp.ok) throw new Error(resp.statusText || 'Failed');
+                    const data = await resp.json();
+                    $container.html(data.length ? data.map(renderCard).join('') : `<div class="col-12"><div class="alert alert-info">No books found.</div></div>`);
+                    setupQuickButtons();
+                    renderPagination( /* assume API does not return total; show minimal prev/next */ );
+                } catch (err) {
+                    $container.html(`<div class="col-12"><div class="alert alert-danger">Error loading books: ${escapeHtml(err.message)}</div></div>`);
+                } finally {
+                    showLoading(false);
+                }
+            }
+
+            function setupQuickButtons() {
+                $('.btn-quick').off('click').on('click', function () {
+                    const id = $(this).data('id');
+                    openQuickModal(id);
+                });
+            }
+
+            async function openQuickModal(id) {
+                const $modal = $('#bookQuickModal');
+                $('#modalTitle').text('Loading...');
+                $('#modalBody').html('<div class="text-center py-4"><div class="spinner-border text-primary"></div></div>');
+                $('#modalDetailsLink').attr('href', `/Book/Details/${id}`);
+                const modal = new bootstrap.Modal(document.getElementById('bookQuickModal'));
+                modal.show();
+
+                try {
+                    const resp = await fetch(`${apiBase}/api/books/${id}`);
+                    if (!resp.ok) throw new Error('Book not found');
+                    const b = await resp.json();
+                    $('#modalTitle').text(b.title || 'Book');
+                    let html = `<h5 class="text-muted">by ${escapeHtml(b.author)}</h5>`;
+                    html += `<p class="mb-2"><strong>Price:</strong> ₹ ${Number(b.price).toFixed(2)} &nbsp; <strong>Stock:</strong> ${b.stockQty}</p>`;
+                    html += `<p>${escapeHtml(b.description || '<em>No description</em>')}</p>`;
+                    $('#modalBody').html(html);
+                } catch (err) {
+                    $('#modalBody').html(`<div class="alert alert-danger">Failed to load: ${escapeHtml(err.message)}</div>`);
+                    $('#modalTitle').text('Error');
+                }
+            }
+
+            function escapeHtml(s) { return $('<div/>').text(s || '').html(); }
+
+            // pagination minimal (previous/next)
+            function renderPagination() {
+                $pagination.html(`
+                    <li class="page-item ${page<=1?'disabled':''}"><a class="page-link" href="#" data-action="prev">Prev</a></li>
+                    <li class="page-item"><span class="page-link">Page ${page}</span></li>
+                    <li class="page-item"><a class="page-link" href="#" data-action="next">Next</a></li>
+                `);
+
+                $pagination.find('a[data-action]').off('click').on('click', function (e) {
+                    e.preventDefault();
+                    const action = $(this).data('action');
+                    if (action === 'prev' && page > 1) { page--; loadBooks($search.val()); }
+                    if (action === 'next') { page++; loadBooks($search.val()); }
+                });
+            }
+
+            // search handlers
+            $('#searchBtn').on('click', function () { page = 1; loadBooks($search.val()); });
+            $('#searchInput').on('keypress', function (e) { if (e.which === 13) { page = 1; loadBooks($search.val()); } });
+
+            // initial load
+            $(function () { loadBooks(); });
+
+        })();
+    </script>
+}

@@ -1,0 +1,73 @@
+﻿@using Microsoft.Extensions.Configuration
+@inject IConfiguration Config
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>@ViewData["Title"] - Dremz Bookstore</title>
+
+    <!-- Bootstrap 5 + icons (CDN) -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet" integrity="" crossorigin="anonymous">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet" />
+
+    <link rel="stylesheet" href="~/css/site.css" />
+
+    <!-- API base for client JS -->
+    <meta name="api-base-url" content="@Config["ApiBaseUrl"]" />
+</head>
+<body class="bg-light">
+    <nav class="navbar navbar-expand-lg navbar-white bg-white border-bottom shadow-sm">
+        <div class="container">
+            <a class="navbar-brand fw-bold" href="/">Dremz Bookstore</a>
+
+            <div class="collapse navbar-collapse">
+                <ul class="navbar-nav ms-auto">
+                    <li class="nav-item"><a class="nav-link" href="/">Home</a></li>
+                    <li class="nav-item"><a class="nav-link" href="/book/details/1">Sample</a></li>
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+  @*   <ul class="navbar-nav ms-auto">
+        @if (User?.Identity?.IsAuthenticated ?? false)
+        {
+            <li class="nav-item">
+                <a class="nav-link" href="#">Hello, @User.Identity.Name</a>
+            </li>
+            @if (User.IsInRole("Admin"))
+            {
+                <li class="nav-item"><a class="nav-link" href="/Admin">Admin</a></li>
+            }
+            <li class="nav-item">
+                <form method="post" asp-controller="Account" asp-action="Logout" class="d-inline">
+                    <button type="submit" class="btn btn-link nav-link" style="display:inline; padding:0;">Logout</button>
+                </form>
+            </li>
+        }
+        else
+        {
+            <li class="nav-item"><a class="nav-link" href="/Account/Login">Login</a></li>
+            <li class="nav-item"><a class="nav-link" href="/Account/Register">Register</a></li>
+        }
+    </ul> *@
+
+
+    <main class="container py-4">
+        @RenderBody()
+    </main>
+
+    <footer class="bg-white border-top">
+        <div class="container py-3 text-muted small">
+            © @DateTime.UtcNow.Year Dremz Bookstore — Built with ❤️
+        </div>
+    </footer>
+
+    <script src="https://code.jquery.com/jquery-3.7.0.min.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js" crossorigin="anonymous"></script>
+    <script src="~/js/app.js"></script>
+
+    @RenderSection("Scripts", required: false)
+</body>
+</html>
